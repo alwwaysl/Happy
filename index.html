@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Feliz Cumpleaños</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: #030308;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 200svh;
+      overflow-x: hidden;
+      overflow-y: auto;
+      background: #030308;
+      font-family: Arial, sans-serif;
+      user-select: none;
+      overscroll-behavior-y: contain;
+    }
+
+    .seccion-universo {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      height: 100svh;
+      min-height: 560px;
+      overflow: hidden;
+      background: #030308;
+      isolation: isolate;
+    }
+
+    .canvas-universo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .canvas-universo canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .loader {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #030308;
+      color: rgba(255,255,255,.72);
+      font-size: 17px;
+      letter-spacing: 2px;
+      transition: opacity .6s ease;
+      pointer-events: none;
+    }
+
+    .mensaje {
+      position: absolute;
+      left: 0;
+      bottom: 22px;
+      z-index: 10;
+      width: 100%;
+      padding: 0 18px;
+      text-align: center;
+      color: rgba(255,255,255,.58);
+      font-size: 13px;
+      letter-spacing: 1px;
+      pointer-events: none;
+      text-shadow: 0 1px 8px #000;
+    }
+
+    .indicador-scroll {
+      position: absolute;
+      left: 50%;
+      bottom: 54px;
+      z-index: 12;
+      transform: translateX(-50%);
+      color: rgba(255,255,255,.8);
+      font-size: 28px;
+      animation: bajar 1.5s ease-in-out infinite;
+      pointer-events: auto;
+      text-decoration: none;
+      touch-action: manipulation;
+    }
+
+    @keyframes bajar {
+      0%, 100% { transform: translate(-50%, 0); opacity: .45; }
+      50% { transform: translate(-50%, 10px); opacity: 1; }
+    }
+
+    @media (max-width: 767px) {
+      body {
+        min-height: 200svh;
+        touch-action: pan-y;
+      }
+
+      .seccion-universo {
+        height: 100svh;
+        min-height: 520px;
+      }
+
+      .mensaje {
+        bottom: calc(18px + env(safe-area-inset-bottom));
+        padding: 0 14px;
+        font-size: 12px;
+      }
+
+      .indicador-scroll {
+        bottom: calc(48px + env(safe-area-inset-bottom));
+      }
+    }
+
+    @media (max-width: 380px) {
+      .seccion-universo {
+        min-height: 500px;
+      }
+
+      .mensaje {
+        font-size: 11px;
+      }
+    }
+
+
+    /* Márgenes seguros para celulares con bordes curvos, notch o pantalla estrecha */
+    @media (max-width: 767px) {
+      body {
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+      }
+
+      .seccion-universo {
+        width: 100%;
+        max-width: 100vw;
+        overflow: hidden;
+      }
+
+      .canvas-universo {
+        left: max(6px, env(safe-area-inset-left, 0px));
+        right: max(6px, env(safe-area-inset-right, 0px));
+        width: auto;
+      }
+
+      .mensaje {
+        padding-left: max(24px, calc(env(safe-area-inset-left, 0px) + 16px));
+        padding-right: max(24px, calc(env(safe-area-inset-right, 0px) + 16px));
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+  <section class="seccion-universo" id="seccion-galaxia">
+    <div id="loader-galaxia" class="loader">Cargando...</div>
+    <div id="canvas-galaxia" class="canvas-universo"></div>
+    <a class="indicador-scroll" href="#seccion-luna" aria-label="Bajar a la siguiente sección">⌄</a>
+    <div id="mensaje-galaxia" class="mensaje">
+      Desliza hacia abajo...
+    </div>
+  </section>
+
+  <section class="seccion-universo" id="seccion-luna">
+    <div id="loader-luna" class="loader">Cargando...</div>
+    <div id="canvas-luna" class="canvas-universo"></div>
+    <div id="mensaje-luna" class="mensaje">
+      Desliza hacia abajo...
+    </div>
+  </section>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+(() => {
+let scene, camera, renderer, controls;
+let galaxyTu, galaxyYo, textoTu, textoYo;
+let corazon, brilloCentral, estrellas, estrellasCercanas, nebulosas, luna;
+const clock = new THREE.Clock();
+
+const parametros = {
+  cantidad: 25000,
+  radio: 7,
+  ramas: 3,
+  giro: 1.2,
+  aleatoriedad: 0.4,
+  potenciaAleatoria: 3
+};
+
+init();
+animate();
+
+function init() {
+  const container = document.getElementById("canvas-galaxia");
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x000000, 0.012);
+
+  camera = new THREE.PerspectiveCamera(
+    60,
+    container.clientWidth / container.clientHeight,
+    0.1,
+    100
+  );
+
+  camera.position.set(
+    0,
+    window.innerWidth < 768 ? 3.2 : 4.5,
+    window.innerWidth < 768 ? (window.innerWidth <= 380 ? 52 : 47) : 14
+  );
+
+  renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true
+  });
+
+  renderer.setSize(container.clientWidth, container.clientHeight, false);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 768 ? 1.5 : 2));
+  renderer.setClearColor(new THREE.Color("#030308"), 1);
+  container.appendChild(renderer.domElement);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.enablePan = false;
+  controls.minDistance = 8;
+  controls.maxDistance = 35;
+  if (window.innerWidth < 768) {
+    controls.enabled = true;
+    controls.enableRotate = true;
+    controls.enableZoom = true;
+    controls.enablePan = false;
+    controls.rotateSpeed = 0.55;
+    controls.zoomSpeed = 0.8;
+    controls.touches.ONE = THREE.TOUCH.ROTATE;
+    controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+    renderer.domElement.style.touchAction = "none";
+  }
+
+  const textura = crearTexturaParticula();
+
+  galaxyTu = crearGalaxia(-4.8, 0, 0, "#ff3366", "#990033", 1, textura);
+  galaxyYo = crearGalaxia(4.8, 0, 0, "#33ccff", "#006699", -1, textura);
+
+  scene.add(galaxyTu);
+  scene.add(galaxyYo);
+
+  textoTu = crearTextoParticulas("FELIZ", "#ff3366", textura);
+  textoTu.position.set(-4.8, 1.2, 0);
+  scene.add(textoTu);
+
+  textoYo = crearTextoParticulas("CUMPLEAÑOS", "#33ccff", textura);
+  textoYo.position.set(4.8, 1.2, 0);
+  scene.add(textoYo);
+
+  corazon = crearCorazon(textura);
+  scene.add(corazon);
+
+  const materialBrillo = new THREE.SpriteMaterial({
+    map: textura,
+    color: 0xffffff,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.8
+  });
+
+  brilloCentral = new THREE.Sprite(materialBrillo);
+  brilloCentral.scale.set(6, 6, 1);
+  scene.add(brilloCentral);
+
+  crearEstrellas(textura);
+  crearEstrellasCercanas(textura);
+  crearNebulosas(textura);
+  crearLuna(textura);
+  crearLuces();
+
+  setTimeout(() => {
+    const loader = document.getElementById("loader-galaxia");
+    loader.style.opacity = "0";
+    setTimeout(() => loader.style.display = "none", 600);
+  }, 700);
+
+  window.addEventListener("resize", onResize);
+}
+
+
+function crearLuna(texturaParticula) {
+  const grupo = new THREE.Group();
+
+  const textureLoader = new THREE.TextureLoader();
+
+  /*
+    Textura lunar real en formato equirectangular.
+    Esto evita que la luna se vea mal al girar.
+  */
+  const texturaLuna = textureLoader.load(
+    "https://s3-us-west-2.amazonaws.com/s.cdpn.io/17271/lroc_color_poles_1k.jpg"
+  );
+
+  const texturaRelieve = textureLoader.load(
+    "https://s3-us-west-2.amazonaws.com/s.cdpn.io/17271/ldem_3_8bit.jpg"
+  );
+
+  texturaLuna.anisotropy = 8;
+  texturaRelieve.anisotropy = 8;
+
+  /*
+    Esfera perfecta.
+    No usamos displacementMap porque ese sí puede deformar la geometría.
+  */
+  const geometria = new THREE.SphereGeometry(2.4, 128, 128);
+
+  const material = new THREE.MeshStandardMaterial({
+    map: texturaLuna,
+
+    /*
+      BumpMap da relieve visual sin deformar la esfera.
+      La luna sigue perfectamente redonda al girar o mover la cámara.
+    */
+    bumpMap: texturaRelieve,
+    bumpScale: 0.025,
+
+    roughness: 1,
+    metalness: 0,
+
+    /*
+      Color gris/blanco como luna real.
+    */
+    color: 0xf2f2f2,
+
+    /*
+      Iluminación propia suave.
+      No exagerada, para que no parezca un foco plano.
+    */
+    emissive: 0x1f1f1f,
+    emissiveIntensity: 0.35
+  });
+
+  const esfera = new THREE.Mesh(geometria, material);
+
+  /*
+    Solo orienta la textura para que se vea una cara bonita.
+    No deforma la luna.
+  */
+  esfera.rotation.y = Math.PI * 1.54;
+  esfera.rotation.x = Math.PI * 0.02;
+
+  grupo.add(esfera);
+
+  /*
+    Halo pegado al borde, suave y blanco.
+  */
+  const haloInterno = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texturaParticula,
+    color: 0xffffff,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.42,
+    depthWrite: false
+  }));
+
+  haloInterno.scale.set(5.7, 5.7, 1);
+  grupo.add(haloInterno);
+
+  /*
+    Halo exterior más amplio.
+  */
+  const haloExterno = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texturaParticula,
+    color: 0xffffff,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.16,
+    depthWrite: false
+  }));
+
+  haloExterno.scale.set(8.8, 8.8, 1);
+  grupo.add(haloExterno);
+
+  /*
+    Luz blanca suave para iluminar la luna.
+  */
+  const luzLuna = new THREE.PointLight(0xffffff, 2.6, 24);
+  luzLuna.position.set(4, 2, 5);
+  grupo.add(luzLuna);
+
+  /*
+    Pequeña luz ambiental solo para que no quede demasiado oscura.
+  */
+  const luzSuave = new THREE.PointLight(0xbfd6ff, 0.8, 18);
+  luzSuave.position.set(-3, -1, 3);
+  grupo.add(luzSuave);
+
+  /*
+    Misma posición original.
+  */
+  grupo.position.set(-12, 7, -8);
+
+  luna = grupo;
+  scene.add(luna);
+}
+
+function crearLuces() {
+  const luzCentro = new THREE.PointLight(0xffffff, 4, 25);
+  luzCentro.position.set(0, 0, 4);
+  scene.add(luzCentro);
+
+  const luzRosa = new THREE.PointLight(0xff3366, 3, 20);
+  luzRosa.position.set(-4, 2, 3);
+  scene.add(luzRosa);
+
+  const luzAzul = new THREE.PointLight(0x33ccff, 3, 20);
+  luzAzul.position.set(4, 2, 3);
+  scene.add(luzAzul);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.15));
+}
+
+function crearTexturaParticula() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+
+  const ctx = canvas.getContext("2d");
+  const gradiente = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+
+  gradiente.addColorStop(0, "rgba(255,255,255,1)");
+  gradiente.addColorStop(0.2, "rgba(255,255,255,0.8)");
+  gradiente.addColorStop(0.5, "rgba(255,255,255,0.25)");
+  gradiente.addColorStop(1, "rgba(0,0,0,0)");
+
+  ctx.fillStyle = gradiente;
+  ctx.fillRect(0, 0, 32, 32);
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+function crearGalaxia(posX, posY, posZ, colorPrimario, colorSecundario, direccion, textura) {
+  const geometria = new THREE.BufferGeometry();
+
+  const posiciones = new Float32Array(parametros.cantidad * 3);
+  const colores = new Float32Array(parametros.cantidad * 3);
+
+  const colorDentro = new THREE.Color(colorPrimario);
+  const colorFuera = new THREE.Color(colorSecundario);
+
+  for (let i = 0; i < parametros.cantidad; i++) {
+    const i3 = i * 3;
+
+    const radio = Math.random() * parametros.radio;
+    const giro = radio * parametros.giro * direccion;
+    const rama = (i % parametros.ramas) * ((Math.PI * 2) / parametros.ramas);
+
+    const randomX = Math.pow(Math.random(), parametros.potenciaAleatoria) *
+      (Math.random() < 0.5 ? 1 : -1) *
+      parametros.aleatoriedad * radio;
+
+    const randomY = Math.pow(Math.random(), parametros.potenciaAleatoria) *
+      (Math.random() < 0.5 ? 1 : -1) *
+      parametros.aleatoriedad * radio;
+
+    const randomZ = Math.pow(Math.random(), parametros.potenciaAleatoria) *
+      (Math.random() < 0.5 ? 1 : -1) *
+      parametros.aleatoriedad * radio;
+
+    posiciones[i3] = Math.cos(rama + giro) * radio + randomX + posX;
+    posiciones[i3 + 1] = randomY + posY;
+    posiciones[i3 + 2] = Math.sin(rama + giro) * radio + randomZ + posZ;
+
+    const color = colorDentro.clone();
+    color.lerp(colorFuera, radio / parametros.radio);
+
+    colores[i3] = color.r;
+    colores[i3 + 1] = color.g;
+    colores[i3 + 2] = color.b;
+  }
+
+  geometria.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+  geometria.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.1,
+    sizeAttenuation: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.9,
+    map: textura
+  });
+
+  return new THREE.Points(geometria, material);
+}
+
+function crearTextoParticulas(texto, colorTexto, textura) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  canvas.width = 1400;
+  canvas.height = 260;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.font = "900 170px Arial Black";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(texto, canvas.width / 2, canvas.height / 2);
+
+  const datos = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+  const posiciones = [];
+  const colores = [];
+
+  const color = new THREE.Color(colorTexto);
+
+  for (let y = 0; y < canvas.height; y += 2) {
+    for (let x = 0; x < canvas.width; x += 2) {
+      const index = (y * canvas.width + x) * 4;
+      const alpha = datos[index + 3];
+
+      if (alpha > 60 && Math.random() > 0.18) {
+        const cantidadExtra = Math.random() > 0.55 ? 2 : 1;
+
+        for (let j = 0; j < cantidadExtra; j++) {
+          const ruidoX = (Math.random() - 0.5) * 0.55;
+          const ruidoY = (Math.random() - 0.5) * 0.55;
+          const ruidoZ = (Math.random() - 0.5) * 0.85;
+
+          const px = (x - canvas.width / 2) * 0.038 + ruidoX;
+          const py = -(y - canvas.height / 2) * 0.038 + ruidoY;
+          const pz = ruidoZ;
+
+          posiciones.push(px, py, pz);
+
+          const c = color.clone();
+
+          if (Math.random() > 0.68) {
+            c.lerp(new THREE.Color("#ffffff"), Math.random() * 0.75);
+          }
+
+          colores.push(c.r, c.g, c.b);
+        }
+      }
+    }
+  }
+
+  const geometria = new THREE.BufferGeometry();
+
+  geometria.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(posiciones, 3)
+  );
+
+  geometria.setAttribute(
+    "color",
+    new THREE.Float32BufferAttribute(colores, 3)
+  );
+
+  const material = new THREE.PointsMaterial({
+    size: 0.135,
+    sizeAttenuation: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.95,
+    map: textura
+  });
+
+  const puntos = new THREE.Points(geometria, material);
+
+  const anchoTexto = ctx.measureText(texto).width;
+  const escala = Math.min(1.2, 8 / (anchoTexto * 0.028));
+
+  puntos.scale.set(escala, escala, escala);
+
+  return puntos;
+}
+
+function crearCorazon(textura) {
+  const cantidad = 6000;
+  const posiciones = new Float32Array(cantidad * 3);
+  const colores = new Float32Array(cantidad * 3);
+
+  const colorBlanco = new THREE.Color("#ffffff");
+  const colorRosa = new THREE.Color("#ffe6cc");
+  const colorAzul = new THREE.Color("#ccffff");
+
+  for (let i = 0; i < cantidad; i++) {
+    const angulo = Math.random() * Math.PI * 2;
+    const radio = Math.sqrt(Math.random());
+
+    const escala = 0.08 * radio;
+
+    const x = 16 * Math.pow(Math.sin(angulo), 3);
+    const y = 13 * Math.cos(angulo)
+      - 5 * Math.cos(2 * angulo)
+      - 2 * Math.cos(3 * angulo)
+      - Math.cos(4 * angulo);
+
+    const z = 2 * (Math.random() - 0.5) * (1 - radio);
+
+    const i3 = i * 3;
+
+    posiciones[i3] = x * escala;
+    posiciones[i3 + 1] = y * escala + 0.3;
+    posiciones[i3 + 2] = z;
+
+    let c = colorBlanco.clone();
+
+    if (Math.random() > 0.7) {
+      c = Math.random() > 0.5 ? colorRosa.clone() : colorAzul.clone();
+    }
+
+    colores[i3] = c.r;
+    colores[i3 + 1] = c.g;
+    colores[i3 + 2] = c.b;
+  }
+
+  const geometria = new THREE.BufferGeometry();
+  geometria.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+  geometria.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.15,
+    sizeAttenuation: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    transparent: true,
+    opacity: 1,
+    map: textura
+  });
+
+  return new THREE.Points(geometria, material);
+}
+
+function crearEstrellas(textura) {
+  const geometria = new THREE.BufferGeometry();
+
+  const cantidad = 14000;
+  const posiciones = new Float32Array(cantidad * 3);
+  const colores = new Float32Array(cantidad * 3);
+
+  for (let i = 0; i < cantidad; i++) {
+    const i3 = i * 3;
+
+    const radio = 25 + Math.random() * 70;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos((Math.random() * 2) - 1);
+
+    posiciones[i3] = radio * Math.sin(phi) * Math.cos(theta);
+    posiciones[i3 + 1] = radio * Math.sin(phi) * Math.sin(theta);
+    posiciones[i3 + 2] = radio * Math.cos(phi);
+
+    const brillo = 0.6 + Math.random() * 0.4;
+    const tinte = Math.random();
+
+    if (tinte > 0.85) {
+      colores[i3] = brillo;
+      colores[i3 + 1] = brillo * 0.85;
+      colores[i3 + 2] = brillo * 0.7;
+    } else if (tinte > 0.7) {
+      colores[i3] = brillo * 0.75;
+      colores[i3 + 1] = brillo * 0.85;
+      colores[i3 + 2] = brillo;
+    } else {
+      colores[i3] = brillo;
+      colores[i3 + 1] = brillo;
+      colores[i3 + 2] = brillo * 0.97;
+    }
+  }
+
+  geometria.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+  geometria.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.13,
+    map: textura,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    depthWrite: false,
+    opacity: 0.95
+  });
+
+  estrellas = new THREE.Points(geometria, material);
+  scene.add(estrellas);
+}
+
+function crearEstrellasCercanas(textura) {
+  const geometria = new THREE.BufferGeometry();
+
+  const cantidad = 700;
+  const posiciones = new Float32Array(cantidad * 3);
+  const colores = new Float32Array(cantidad * 3);
+
+  for (let i = 0; i < cantidad; i++) {
+    const i3 = i * 3;
+
+    const radio = 15 + Math.random() * 25;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos((Math.random() * 2) - 1);
+
+    posiciones[i3] = radio * Math.sin(phi) * Math.cos(theta);
+    posiciones[i3 + 1] = radio * Math.sin(phi) * Math.sin(theta);
+    posiciones[i3 + 2] = radio * Math.cos(phi);
+
+    const brillo = 0.85 + Math.random() * 0.15;
+    colores[i3] = brillo;
+    colores[i3 + 1] = brillo;
+    colores[i3 + 2] = brillo;
+  }
+
+  geometria.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+  geometria.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.55,
+    map: textura,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    depthWrite: false,
+    opacity: 0.95
+  });
+
+  estrellasCercanas = new THREE.Points(geometria, material);
+  scene.add(estrellasCercanas);
+}
+
+function crearNebulosas(textura) {
+  const grupo = new THREE.Group();
+  const colores = ["#7a3cff", "#ff3ca0", "#3ca0ff", "#c73cff"];
+
+  for (let i = 0; i < 10; i++) {
+    const material = new THREE.SpriteMaterial({
+      map: textura,
+      color: new THREE.Color(colores[i % colores.length]),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.06 + Math.random() * 0.08,
+      depthWrite: false
+    });
+
+    const nube = new THREE.Sprite(material);
+    const escala = 15 + Math.random() * 20;
+    nube.scale.set(escala, escala, 1);
+
+    const radio = 20 + Math.random() * 40;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos((Math.random() * 2) - 1);
+
+    nube.position.set(
+      radio * Math.sin(phi) * Math.cos(theta),
+      radio * Math.sin(phi) * Math.sin(theta),
+      radio * Math.cos(phi)
+    );
+
+    grupo.add(nube);
+  }
+
+  nebulosas = grupo;
+  scene.add(nebulosas);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const tiempo = clock.getElapsedTime();
+
+  galaxyTu.rotation.y = 0.05 * tiempo;
+  galaxyTu.rotation.z = 0.1 * Math.sin(0.1 * tiempo);
+
+  galaxyYo.rotation.y = 0.05 * tiempo;
+  galaxyYo.rotation.z = 0.1 * Math.sin(0.1 * tiempo);
+
+  textoTu.position.y = 1.2 + 0.1 * Math.cos(1.5 * tiempo);
+  textoYo.position.y = 1.2 + 0.1 * Math.cos(1.5 * tiempo);
+
+  textoTu.rotation.y = 0.1 * Math.sin(0.5 * tiempo);
+  textoYo.rotation.y = 0.1 * Math.sin(0.5 * tiempo);
+
+  const pulso = 1 + 0.2 * Math.pow(Math.sin(2.5 * tiempo), 6);
+
+  corazon.scale.set(pulso, pulso, pulso);
+  corazon.rotation.y = 0.2 * tiempo;
+
+  brilloCentral.scale.set(6 * pulso, 6 * pulso, 1);
+  brilloCentral.material.opacity = 0.6 + 0.4 * Math.pow(Math.sin(2.5 * tiempo), 6);
+
+  estrellas.rotation.y = 0.01 * tiempo;
+  estrellas.rotation.x = 0.005 * tiempo;
+
+  estrellasCercanas.rotation.y = -0.006 * tiempo;
+  estrellasCercanas.rotation.x = 0.003 * tiempo;
+
+  nebulosas.rotation.y = 0.004 * tiempo;
+
+  luna.rotation.y = 0.03 * tiempo;
+  luna.position.y = 7 + 0.3 * Math.sin(0.15 * tiempo);
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function onResize() {
+  const container = renderer.domElement.parentElement;
+  const width = container.clientWidth;
+  const height = container.clientHeight;
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width, height, false);
+}
+})();
+  </script>
+
+  <script>
+(() => {
+let scene, camera, renderer, controls;
+let galaxyTu, galaxyYo, textoTu, textoYo;
+let corazon, brilloCentral, estrellas, estrellasCercanas, nebulosas, luna;
+const clock = new THREE.Clock();
+
+const parametros = {
+  cantidad: 25000,
+  radio: 7,
+  ramas: 3,
+  giro: 1.2,
+  aleatoriedad: 0.4,
+  potenciaAleatoria: 3
+};
+
+init();
+animate();
+
+function init() {
+  const container = document.getElementById("canvas-luna");
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x000000, 0.012);
+
+  camera = new THREE.PerspectiveCamera(
+    60,
+    container.clientWidth / container.clientHeight,
+    0.1,
+    100
+  );
+
+  camera.position.set(
+    0,
+    window.innerWidth < 768 ? 3.2 : 4.5,
+    window.innerWidth < 768 ? (window.innerWidth <= 380 ? 52 : 47) : 14
+  );
+
+  renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true
+  });
+
+  renderer.setSize(container.clientWidth, container.clientHeight, false);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 768 ? 1.5 : 2));
+  renderer.setClearColor(new THREE.Color("#030308"), 1);
+  container.appendChild(renderer.domElement);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.enablePan = false;
+  controls.minDistance = 8;
+  controls.maxDistance = 35;
+  if (window.innerWidth < 768) {
+    controls.enabled = true;
+    controls.enableRotate = true;
+    controls.enableZoom = true;
+    controls.enablePan = false;
+    controls.rotateSpeed = 0.55;
+    controls.zoomSpeed = 0.8;
+    controls.touches.ONE = THREE.TOUCH.ROTATE;
+    controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+    renderer.domElement.style.touchAction = "none";
+  }
+
+  const textura = crearTexturaParticula();
+
+  galaxyTu = crearGalaxia(-4.8, 0, 0, "#ff3366", "#990033", 1, textura);
+  galaxyYo = crearGalaxia(4.8, 0, 0, "#33ccff", "#006699", -1, textura);
+
+  scene.add(galaxyTu);
+  scene.add(galaxyYo);
+
+  textoTu = crearTextoParticulas("ROS", "#ff3366", textura);
+  textoTu.position.set(-4.8, 1.2, 0);
+  scene.add(textoTu);
+
+  textoYo = crearTextoParticulas("ANY", "#33ccff", textura);
+  textoYo.position.set(4.8, 1.2, 0);
+  scene.add(textoYo);
+
+  corazon = crearCorazon(textura);
+  scene.add(corazon);
+
+  const materialBrillo = new THREE.SpriteMaterial({
+    map: textura,
+    color: 0xffffff,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.8
+  });
+
+  brilloCentral = new THREE.Sprite(materialBrillo);
+  brilloCentral.scale.set(6, 6, 1);
+  scene.add(brilloCentral);
+
+  crearEstrellas(textura);
+  crearEstrellasCercanas(textura);
+  crearNebulosas(textura);
+  crearLuna(textura);
+  crearLuces();
+
+  setTimeout(() => {
+    const loader = document.getElementById("loader-luna");
+    loader.style.opacity = "0";
+    setTimeout(() => loader.style.display = "none", 600);
+  }, 700);
+
+  window.addEventListener("resize", onResize);
+}
+
+
+function crearLuna(texturaParticula) {
+  const grupo = new THREE.Group();
+
+  const textureLoader = new THREE.TextureLoader();
+
+  /*
+    Textura lunar real en formato equirectangular.
+    Esto evita que la luna se vea mal al girar.
+  */
+  const texturaLuna = textureLoader.load(
+    "https://s3-us-west-2.amazonaws.com/s.cdpn.io/17271/lroc_color_poles_1k.jpg"
+  );
+
+  const texturaRelieve = textureLoader.load(
+    "https://s3-us-west-2.amazonaws.com/s.cdpn.io/17271/ldem_3_8bit.jpg"
+  );
+
+  texturaLuna.anisotropy = 8;
+  texturaRelieve.anisotropy = 8;
+
+  /*
+    Esfera perfecta.
+    No usamos displacementMap porque ese sí puede deformar la geometría.
+  */
+  const geometria = new THREE.SphereGeometry(2.4, 128, 128);
+
+  const material = new THREE.MeshStandardMaterial({
+    map: texturaLuna,
+
+    /*
+      BumpMap da relieve visual sin deformar la esfera.
+      La luna sigue perfectamente redonda al girar o mover la cámara.
+    */
+    bumpMap: texturaRelieve,
+    bumpScale: 0.025,
+
+    roughness: 1,
+    metalness: 0,
+
+    /*
+      Color gris/blanco como luna real.
+    */
+    color: 0xf2f2f2,
+
+    /*
+      Iluminación propia suave.
+      No exagerada, para que no parezca un foco plano.
+    */
+    emissive: 0x1f1f1f,
+    emissiveIntensity: 0.35
+  });
+
+  const esfera = new THREE.Mesh(geometria, material);
+
+  /*
+    Solo orienta la textura para que se vea una cara bonita.
+    No deforma la luna.
+  */
+  esfera.rotation.y = Math.PI * 1.54;
+  esfera.rotation.x = Math.PI * 0.02;
+
+  grupo.add(esfera);
+
+  /*
+    Halo pegado al borde, suave y blanco.
+  */
+  const haloInterno = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texturaParticula,
+    color: 0xffffff,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.42,
+    depthWrite: false
+  }));
+
+  haloInterno.scale.set(5.7, 5.7, 1);
+  grupo.add(haloInterno);
+
+  /*
+    Halo exterior más amplio.
+  */
+  const haloExterno = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texturaParticula,
+    color: 0xffffff,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.16,
+    depthWrite: false
+  }));
+
+  haloExterno.scale.set(8.8, 8.8, 1);
+  grupo.add(haloExterno);
+
+  /*
+    Luz blanca suave para iluminar la luna.
+  */
+  const luzLuna = new THREE.PointLight(0xffffff, 2.6, 24);
+  luzLuna.position.set(4, 2, 5);
+  grupo.add(luzLuna);
+
+  /*
+    Pequeña luz ambiental solo para que no quede demasiado oscura.
+  */
+  const luzSuave = new THREE.PointLight(0xbfd6ff, 0.8, 18);
+  luzSuave.position.set(-3, -1, 3);
+  grupo.add(luzSuave);
+
+  /*
+    Misma posición original.
+  */
+  grupo.position.set(-12, 7, -8);
+
+  luna = grupo;
+  scene.add(luna);
+}
+
+function crearLuces() {
+  const luzCentro = new THREE.PointLight(0xffffff, 4, 25);
+  luzCentro.position.set(0, 0, 4);
+  scene.add(luzCentro);
+
+  const luzRosa = new THREE.PointLight(0xff3366, 3, 20);
+  luzRosa.position.set(-4, 2, 3);
+  scene.add(luzRosa);
+
+  const luzAzul = new THREE.PointLight(0x33ccff, 3, 20);
+  luzAzul.position.set(4, 2, 3);
+  scene.add(luzAzul);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.15));
+}
+
+function crearTexturaParticula() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+
+  const ctx = canvas.getContext("2d");
+  const gradiente = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+
+  gradiente.addColorStop(0, "rgba(255,255,255,1)");
+  gradiente.addColorStop(0.2, "rgba(255,255,255,0.8)");
+  gradiente.addColorStop(0.5, "rgba(255,255,255,0.25)");
+  gradiente.addColorStop(1, "rgba(0,0,0,0)");
+
+  ctx.fillStyle = gradiente;
+  ctx.fillRect(0, 0, 32, 32);
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+function crearGalaxia(posX, posY, posZ, colorPrimario, colorSecundario, direccion, textura) {
+  const geometria = new THREE.BufferGeometry();
+
+  const posiciones = new Float32Array(parametros.cantidad * 3);
+  const colores = new Float32Array(parametros.cantidad * 3);
+
+  const colorDentro = new THREE.Color(colorPrimario);
+  const colorFuera = new THREE.Color(colorSecundario);
+
+  for (let i = 0; i < parametros.cantidad; i++) {
+    const i3 = i * 3;
+
+    const radio = Math.random() * parametros.radio;
+    const giro = radio * parametros.giro * direccion;
+    const rama = (i % parametros.ramas) * ((Math.PI * 2) / parametros.ramas);
+
+    const randomX = Math.pow(Math.random(), parametros.potenciaAleatoria) *
+      (Math.random() < 0.5 ? 1 : -1) *
+      parametros.aleatoriedad * radio;
+
+    const randomY = Math.pow(Math.random(), parametros.potenciaAleatoria) *
+      (Math.random() < 0.5 ? 1 : -1) *
+      parametros.aleatoriedad * radio;
+
+    const randomZ = Math.pow(Math.random(), parametros.potenciaAleatoria) *
+      (Math.random() < 0.5 ? 1 : -1) *
+      parametros.aleatoriedad * radio;
+
+    posiciones[i3] = Math.cos(rama + giro) * radio + randomX + posX;
+    posiciones[i3 + 1] = randomY + posY;
+    posiciones[i3 + 2] = Math.sin(rama + giro) * radio + randomZ + posZ;
+
+    const color = colorDentro.clone();
+    color.lerp(colorFuera, radio / parametros.radio);
+
+    colores[i3] = color.r;
+    colores[i3 + 1] = color.g;
+    colores[i3 + 2] = color.b;
+  }
+
+  geometria.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+  geometria.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.1,
+    sizeAttenuation: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.9,
+    map: textura
+  });
+
+  return new THREE.Points(geometria, material);
+}
+
+function crearTextoParticulas(texto, colorTexto, textura) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  canvas.width = 1400;
+  canvas.height = 260;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.font = "900 170px Arial Black";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(texto, canvas.width / 2, canvas.height / 2);
+
+  const datos = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+  const posiciones = [];
+  const colores = [];
+
+  const color = new THREE.Color(colorTexto);
+
+  for (let y = 0; y < canvas.height; y += 2) {
+    for (let x = 0; x < canvas.width; x += 2) {
+      const index = (y * canvas.width + x) * 4;
+      const alpha = datos[index + 3];
+
+      if (alpha > 60 && Math.random() > 0.18) {
+        const cantidadExtra = Math.random() > 0.55 ? 2 : 1;
+
+        for (let j = 0; j < cantidadExtra; j++) {
+          const ruidoX = (Math.random() - 0.5) * 0.55;
+          const ruidoY = (Math.random() - 0.5) * 0.55;
+          const ruidoZ = (Math.random() - 0.5) * 0.85;
+
+          const px = (x - canvas.width / 2) * 0.038 + ruidoX;
+          const py = -(y - canvas.height / 2) * 0.038 + ruidoY;
+          const pz = ruidoZ;
+
+          posiciones.push(px, py, pz);
+
+          const c = color.clone();
+
+          if (Math.random() > 0.68) {
+            c.lerp(new THREE.Color("#ffffff"), Math.random() * 0.75);
+          }
+
+          colores.push(c.r, c.g, c.b);
+        }
+      }
+    }
+  }
+
+  const geometria = new THREE.BufferGeometry();
+
+  geometria.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(posiciones, 3)
+  );
+
+  geometria.setAttribute(
+    "color",
+    new THREE.Float32BufferAttribute(colores, 3)
+  );
+
+  const material = new THREE.PointsMaterial({
+    size: 0.135,
+    sizeAttenuation: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.95,
+    map: textura
+  });
+
+  const puntos = new THREE.Points(geometria, material);
+
+  const anchoTexto = ctx.measureText(texto).width;
+  const escala = Math.min(1.2, 8 / (anchoTexto * 0.028));
+
+  puntos.scale.set(escala, escala, escala);
+
+  return puntos;
+}
+
+function crearCorazon(textura) {
+  const cantidad = 6000;
+  const posiciones = new Float32Array(cantidad * 3);
+  const colores = new Float32Array(cantidad * 3);
+
+  const colorBlanco = new THREE.Color("#ffffff");
+  const colorRosa = new THREE.Color("#ffe6cc");
+  const colorAzul = new THREE.Color("#ccffff");
+
+  for (let i = 0; i < cantidad; i++) {
+    const angulo = Math.random() * Math.PI * 2;
+    const radio = Math.sqrt(Math.random());
+
+    const escala = 0.08 * radio;
+
+    const x = 16 * Math.pow(Math.sin(angulo), 3);
+    const y = 13 * Math.cos(angulo)
+      - 5 * Math.cos(2 * angulo)
+      - 2 * Math.cos(3 * angulo)
+      - Math.cos(4 * angulo);
+
+    const z = 2 * (Math.random() - 0.5) * (1 - radio);
+
+    const i3 = i * 3;
+
+    posiciones[i3] = x * escala;
+    posiciones[i3 + 1] = y * escala + 0.3;
+    posiciones[i3 + 2] = z;
+
+    let c = colorBlanco.clone();
+
+    if (Math.random() > 0.7) {
+      c = Math.random() > 0.5 ? colorRosa.clone() : colorAzul.clone();
+    }
+
+    colores[i3] = c.r;
+    colores[i3 + 1] = c.g;
+    colores[i3 + 2] = c.b;
+  }
+
+  const geometria = new THREE.BufferGeometry();
+  geometria.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+  geometria.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.15,
+    sizeAttenuation: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    transparent: true,
+    opacity: 1,
+    map: textura
+  });
+
+  return new THREE.Points(geometria, material);
+}
+
+function crearEstrellas(textura) {
+  const geometria = new THREE.BufferGeometry();
+
+  const cantidad = 14000;
+  const posiciones = new Float32Array(cantidad * 3);
+  const colores = new Float32Array(cantidad * 3);
+
+  for (let i = 0; i < cantidad; i++) {
+    const i3 = i * 3;
+
+    const radio = 25 + Math.random() * 70;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos((Math.random() * 2) - 1);
+
+    posiciones[i3] = radio * Math.sin(phi) * Math.cos(theta);
+    posiciones[i3 + 1] = radio * Math.sin(phi) * Math.sin(theta);
+    posiciones[i3 + 2] = radio * Math.cos(phi);
+
+    const brillo = 0.6 + Math.random() * 0.4;
+    const tinte = Math.random();
+
+    if (tinte > 0.85) {
+      colores[i3] = brillo;
+      colores[i3 + 1] = brillo * 0.85;
+      colores[i3 + 2] = brillo * 0.7;
+    } else if (tinte > 0.7) {
+      colores[i3] = brillo * 0.75;
+      colores[i3 + 1] = brillo * 0.85;
+      colores[i3 + 2] = brillo;
+    } else {
+      colores[i3] = brillo;
+      colores[i3 + 1] = brillo;
+      colores[i3 + 2] = brillo * 0.97;
+    }
+  }
+
+  geometria.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+  geometria.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.13,
+    map: textura,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    depthWrite: false,
+    opacity: 0.95
+  });
+
+  estrellas = new THREE.Points(geometria, material);
+  scene.add(estrellas);
+}
+
+function crearEstrellasCercanas(textura) {
+  const geometria = new THREE.BufferGeometry();
+
+  const cantidad = 700;
+  const posiciones = new Float32Array(cantidad * 3);
+  const colores = new Float32Array(cantidad * 3);
+
+  for (let i = 0; i < cantidad; i++) {
+    const i3 = i * 3;
+
+    const radio = 15 + Math.random() * 25;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos((Math.random() * 2) - 1);
+
+    posiciones[i3] = radio * Math.sin(phi) * Math.cos(theta);
+    posiciones[i3 + 1] = radio * Math.sin(phi) * Math.sin(theta);
+    posiciones[i3 + 2] = radio * Math.cos(phi);
+
+    const brillo = 0.85 + Math.random() * 0.15;
+    colores[i3] = brillo;
+    colores[i3 + 1] = brillo;
+    colores[i3 + 2] = brillo;
+  }
+
+  geometria.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+  geometria.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.55,
+    map: textura,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    depthWrite: false,
+    opacity: 0.95
+  });
+
+  estrellasCercanas = new THREE.Points(geometria, material);
+  scene.add(estrellasCercanas);
+}
+
+function crearNebulosas(textura) {
+  const grupo = new THREE.Group();
+  const colores = ["#7a3cff", "#ff3ca0", "#3ca0ff", "#c73cff"];
+
+  for (let i = 0; i < 10; i++) {
+    const material = new THREE.SpriteMaterial({
+      map: textura,
+      color: new THREE.Color(colores[i % colores.length]),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.06 + Math.random() * 0.08,
+      depthWrite: false
+    });
+
+    const nube = new THREE.Sprite(material);
+    const escala = 15 + Math.random() * 20;
+    nube.scale.set(escala, escala, 1);
+
+    const radio = 20 + Math.random() * 40;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos((Math.random() * 2) - 1);
+
+    nube.position.set(
+      radio * Math.sin(phi) * Math.cos(theta),
+      radio * Math.sin(phi) * Math.sin(theta),
+      radio * Math.cos(phi)
+    );
+
+    grupo.add(nube);
+  }
+
+  nebulosas = grupo;
+  scene.add(nebulosas);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const tiempo = clock.getElapsedTime();
+
+  galaxyTu.rotation.y = 0.05 * tiempo;
+  galaxyTu.rotation.z = 0.1 * Math.sin(0.1 * tiempo);
+
+  galaxyYo.rotation.y = 0.05 * tiempo;
+  galaxyYo.rotation.z = 0.1 * Math.sin(0.1 * tiempo);
+
+  textoTu.position.y = 1.2 + 0.1 * Math.cos(1.5 * tiempo);
+  textoYo.position.y = 1.2 + 0.1 * Math.cos(1.5 * tiempo);
+
+  textoTu.rotation.y = 0.1 * Math.sin(0.5 * tiempo);
+  textoYo.rotation.y = 0.1 * Math.sin(0.5 * tiempo);
+
+  const pulso = 1 + 0.2 * Math.pow(Math.sin(2.5 * tiempo), 6);
+
+  corazon.scale.set(pulso, pulso, pulso);
+  corazon.rotation.y = 0.2 * tiempo;
+
+  brilloCentral.scale.set(6 * pulso, 6 * pulso, 1);
+  brilloCentral.material.opacity = 0.6 + 0.4 * Math.pow(Math.sin(2.5 * tiempo), 6);
+
+  estrellas.rotation.y = 0.01 * tiempo;
+  estrellas.rotation.x = 0.005 * tiempo;
+
+  estrellasCercanas.rotation.y = -0.006 * tiempo;
+  estrellasCercanas.rotation.x = 0.003 * tiempo;
+
+  nebulosas.rotation.y = 0.004 * tiempo;
+
+  luna.rotation.y = 0.03 * tiempo;
+  luna.position.y = 7 + 0.3 * Math.sin(0.15 * tiempo);
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function onResize() {
+  const container = renderer.domElement.parentElement;
+  const width = container.clientWidth;
+  const height = container.clientHeight;
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width, height, false);
+}
+})();
+</script>
+
+
+<style>
+  /* Nueva sección agregada para la revista. */
+  .seccion-revista {
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100svh;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(126, 70, 255, .22), transparent 30%),
+      radial-gradient(circle at 85% 70%, rgba(30, 150, 255, .18), transparent 32%),
+      #030308;
+  }
+
+  .seccion-revista::before,
+  .seccion-revista::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .seccion-revista::before {
+    opacity: .75;
+    background-image:
+      radial-gradient(circle, rgba(255,255,255,.95) 0 1px, transparent 1.5px),
+      radial-gradient(circle, rgba(130,190,255,.8) 0 1px, transparent 1.5px);
+    background-size: 47px 47px, 83px 83px;
+    background-position: 0 0, 21px 33px;
+  }
+
+  .seccion-revista::after {
+    box-shadow: inset 0 25px 55px rgba(0,0,0,.75), inset 0 -25px 55px rgba(0,0,0,.75);
+  }
+
+  .revista-marco {
+    position: absolute;
+    z-index: 2;
+    inset: max(12px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    overflow: hidden;
+    border-radius: 18px;
+    background: transparent;
+    box-shadow: 0 0 35px rgba(80, 125, 255, .16);
+  }
+
+  .revista-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+  }
+
+  @media (max-width: 767px) {
+    .revista-marco {
+      inset: max(6px, env(safe-area-inset-top)) max(3px, env(safe-area-inset-right))
+             max(6px, env(safe-area-inset-bottom)) max(3px, env(safe-area-inset-left));
+      border-radius: 12px;
+    }
+  }
+</style>
+
+<section class="seccion-revista" id="seccion-revista" aria-label="Revista de cumpleaños">
+  <div class="revista-marco">
+    <iframe
+      class="revista-frame"
+      src="samples/magazine/index.html"
+      title="Revista de cumpleaños"
+      loading="lazy"
+      allow="fullscreen"
+    ></iframe>
+  </div>
+</section>
+
+</body>
+</html>
